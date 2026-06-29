@@ -1,3 +1,9 @@
+
+# Yaw (Left/Right): 15° to 20° is usually safe. Anything above 20° indicates the student has completely turned their head to look at a second monitor, phone, or person.
+
+# Pitch (Up/Down): 15° to 25°. Students naturally look down slightly at their keyboards or scratch paper, so the downward threshold usually needs to be slightly more forgiving than the left/right threshold.
+
+
 import cv2
 import mediapipe as mp
 import numpy as np
@@ -19,11 +25,7 @@ class FaceProctoring:
         )
         self.violations = []
     
-    def analyze_frame(self, frame):
-        """
-        Analyze a single frame for proctoring violations
-        Returns: dict with violation details
-        """
+def analyze_frame(self, frame):
         violations = {
             'multiple_faces': False,
             'no_face': False,
@@ -32,39 +34,72 @@ class FaceProctoring:
             'timestamp': datetime.now().isoformat()
         }
         
-        # Convert BGR to RGB
         rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        img_h, img_w, _ = frame.shape
         
-        # Detect faces
         results = self.face_detection.process(rgb_frame)
         
         if results.detections:
             face_count = len(results.detections)
             violations['face_count'] = face_count
             
-            # Check for multiple faces
             if face_count > 1:
                 violations['multiple_faces'] = True
                 violations['severity'] = 'high'
                 violations['description'] = f'{face_count} faces detected'
             
-            # Analyze face mesh for gaze direction
             mesh_results = self.face_mesh.process(rgb_frame)
             if mesh_results.multi_face_landmarks:
                 for face_landmarks in mesh_results.multi_face_landmarks:
-                    # Simple gaze detection based on eye landmarks
-                    left_eye = face_landmarks.landmark[33]  # Left eye
-                    right_eye = face_landmarks.landmark[263]  # Right eye
-                    nose = face_landmarks.landmark[1]  # Nose tip
+                    # 1. Extract 2D points (un-normalized to pixel coordinates)
+                    face_2d = []
+                    face_3d = []
                     
-                    # Calculate if looking away (simplified)
-                    eye_center_x = (left_eye.x + right_eye.x) / 2
-                    deviation = abs(eye_center_x - nose.x)
+                    # Key landmarks: Nose tip, Chin, Left Eye, Right Eye, Left Mouth, Right Mouth
+                    landmark_indices = [1, 152, 33, 263, 61, 291]
                     
-                    if deviation > 0.05:  # Threshold for looking away
+                    for idx in landmark_indices:
+                        lm = face_landmarks.landmark[idx]
+                        x, y = int(lm.x * img_w), int(lm.y * img_h)
+                        face_2d.append([x, y])
+                        face_3d.append([x, y, lm.z])
+                        
+                    face_2d = np.array(face_2d, dtype=np.float64)
+                    face_3d = np.array(face_3d, dtype=np.float64)
+
+                    # 2. Set up the camera matrix
+                    focal_length = 1 * img_w
+                    cam_matrix = np.array([
+                        [focal_length, 0, img_h / 2],
+                        [0, focal_length, img_w / 2],
+                        [0, 0, 1]
+                    ])
+                    dist_matrix = np.zeros((4, 1), dtype=np.float64)
+
+                    # 3. Solve PnP to get rotation vectors
+                    success, rot_vec, trans_vec = cv2.solvePnP(
+                        face_3d, face_2d, cam_matrix, dist_matrix
+                    )
+
+                    # 4. Convert rotation vector to Euler Angles (Degrees)
+                    rmat, _ = cv2.Rodrigues(rot_vec)
+                    angles, _, _, _, _, _ = cv2.RQDecomp3x3(rmat)
+                    
+                    # 'angles' returns (Pitch, Yaw, Roll)
+                    # Pitch: Up/Down (Looking at ceiling/keyboard)
+                    # Yaw: Left/Right (Looking away from screen)
+                    pitch = angles[0] * 360
+                    yaw = angles[1] * 360
+
+                    # 5. Set actual degree thresholds (e.g., 15 degrees)
+                    YAW_THRESHOLD = 15.0   # Looking left or right
+                    PITCH_THRESHOLD = 15.0 # Looking severely down or up
+
+                    if abs(yaw) > YAW_THRESHOLD or abs(pitch) > PITCH_THRESHOLD:
                         violations['looking_away'] = True
                         violations['severity'] = 'medium'
-                        violations['description'] = 'Student looking away from screen'
+                        violations['description'] = f'Student looking away (Yaw: {int(yaw)}°, Pitch: {int(pitch)}°)'
+                        
         else:
             violations['no_face'] = True
             violations['severity'] = 'high'
