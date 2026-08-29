@@ -1,4 +1,4 @@
-# 🛡️ SV ExamShield - AI Powered Online Exam Proctoring System
+# 🛡️ SV ExamShield - Real Time Perception-to-Action Proctoring Agent
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.8+](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org/downloads/)
