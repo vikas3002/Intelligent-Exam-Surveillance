@@ -1,4 +1,5 @@
-# 🛡️ SV ExamShield - AI Powered Online Exam Proctoring System
+# 🛡️ SV ExamShield - Real Time Perception-to-Action Proctoring Agent
+
 
 A comprehensive end-to-end online examination system with AI-powered proctoring capabilities using MediaPipe for real-time face detection and comprehensive exam management with Groq AI-powered question generation.
 
