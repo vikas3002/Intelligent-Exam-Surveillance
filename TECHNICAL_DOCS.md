@@ -1,4 +1,4 @@
-# 🛡️ SV ExamShield - AI Powered Online Exam Proctoring System
+# 🛡️ SV ExamShield - Real Time Perception-to-Action Proctoring Agent
 
 SV ExamShield is a full-stack AI-powered online exam proctoring system designed to maintain academic integrity during remote examinations using real-time monitoring, face detection, object detection, and automated violation tracking.
 
